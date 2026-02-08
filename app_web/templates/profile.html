@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card mx-auto shadow text-center" style="max-width: 600px;">
+    <div class="card-body">
+        <img src="{{ get_avatar() }}" alt="Avatar" class="mb-3" style="width: 120px; height: 120px; border-radius: 1rem;">
+        <h4 class="fw-bold text-primary">{{ user }}</h4>
+        
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="d-flex justify-content-center my-4">
+            <div class="w-50">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show text-start justify-content-center gap-3 my-4" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        {% endwith %}
+        
+        <!-- Botón de cambio de contraseña-->
+        <div class="d-flex justify-content-center gap-3 my-4">
+            <a href="{{ url_for('change_password') }}" class="btn btn-outline-primary">Change Password</a>
+        </div>
+        <p class="text-muted">Languages contained in the repositories you have committed to:</p>
+        <div class="d-flex justify-content-center flex-wrap gap-2 mb-3">
+            {% if neo4j_languages %}
+                {% for lang in neo4j_languages %}
+                    <span class="badge bg-secondary">{{ lang }}</span>
+                {% endfor %}
+            {% else %}
+                <span class="text-muted">No languages detected from Neo4j.</span>
+            {% endif %}
+        </div>
+        <hr>
+        <h6>Manage your Languages</h6>
+        <p class="text-muted">Add or remove languages to display in Search by Competences:</p>
+        
+        <!-- Formulario de añadir -->
+        <form method="POST" class="mb-3 d-flex gap-2 justify-content-center align-items-center">
+            <select name="language" class="form-select w-50" required>
+                <option value="" disabled selected>Select a language</option>
+                {% for lang in all_languages %}
+                    {% if lang not in used_languages %}
+                        <option value="{{ lang }}">{{ lang }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <input type="hidden" name="action" value="add">
+            <button class="btn btn-sm btn-outline-success">Add</button>
+        </form>
+
+        <!-- Lista de lenguajes con botón de eliminar -->
+        <div class="d-flex flex-wrap gap-2 justify-content-center">
+            {% for lang in user_languages %}
+                <form method="POST" class="d-flex align-items-center gap-1">
+                    <input type="hidden" name="language" value="{{ lang }}">
+                    <input type="hidden" name="action" value="remove">
+                    <span class="badge bg-info text-dark">{{ lang }}</span>
+                    <button class="btn btn-sm btn-outline-danger py-0 px-2">x</button>
+                </form>
+            {% endfor %}
+        </div>
+
+        <!-- Botón "Watch my Connections" con tarjeta estilo dashboard -->
+        <div class="card shadow-sm mx-auto mt-3" style="max-width: 600px;">
+            <div class="card-body">
+                <h5 class="card-title">Watch my Connections</h5>
+                <form method="POST" action="{{ url_for('profile') }}">
+                    <input type="hidden" name="current_view" value="connections">
+                    <input type="hidden" name="my_user" value="{{ user }}">
+                    
+                    <!-- Botón general de búsqueda -->
+                    <p class="text-muted">Watch who is connected to you:</p>
+                    <button class="btn btn-outline-primary w-100 mb-3">Watch</button>
+                    <hr>
+
+                    <!-- Botón de búsqueda para elegir clusterización -->
+                    <label for="cluster_by" class="form-label text-center w-100">Cluster by:</label>
+                    <p class="text-muted">Choose how you want to group the users:</p>
+                    <div class="d-flex justify-content-center mb-3">
+                        <select class="form-select w-50" name="cluster_by">
+                            <option value="repository">Repository</option>
+                            <option value="dependency">Dependency</option>
+                            <option value="topic">Topic</option>
+                        </select>
+                    </div>
+
+                    <!-- Botones por modo -->
+                    <p class="text-muted">You can now search for users connected to you by a specific category!</p>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        {% for mode in ['company', 'dependency', 'language', 'repository', 'topic'] %}
+                            <button type="submit" name="search_mode" value="{{ mode }}" class="btn btn-outline-primary">
+                                {{ mode.capitalize() }}
+                            </button>
+                        {% endfor %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Resultados embebidos sin cambiar de plantilla -->
+{% if users or graph_file or request.method == "POST" %}
+<div class="mt-4">
+    {% include 'results.html' %}
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,5 @@
+github_analysis_db: "github_analysis.db"
+repos_file: "repos.txt"
+exclude_list: "commits_analyze/exclude.txt"
+users_db: "app_web/users.db"
+migrated_users_csv: "app_web/migrated_users.csv"

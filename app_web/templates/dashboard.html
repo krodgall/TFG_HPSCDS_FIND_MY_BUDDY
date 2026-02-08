@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if view == 'between' %}
+    <div class="card shadow-sm mx-auto" style="max-width: 600px;">
+        <div class="card-body">
+            <h5 class="card-title">Search for Connections Between Users</h5>
+            <p class="text-muted">Find out if two developers are connected and how!</p>
+            <form method="POST" action="{{ url_for('search_between_users') }}">
+                <input type="hidden" name="current_view" value="between">
+                <input type="text" class="form-control mb-2" name="user1" placeholder="Username" required>
+                <input type="text" class="form-control mb-3" name="user2" placeholder="Username" required>
+                <button class="btn btn-outline-primary w-100">Search Connections</button>
+            </form>
+        </div>
+    </div>
+    <div class="mt-3 text-center">
+        <h6 class="text-center mb-3">Legend:</h6>
+        <div class="d-flex justify-content-center flex-wrap gap-3 small text-muted mt-2">
+            <div>👤 User</div>
+            <div>💼 Company</div>
+            <div>📦 Repository</div>
+            <div>💻 Language</div>
+            <div>🏷️ Topic</div>
+            <div>🔗 Dependency</div>
+            <div>📝 Commit</div>
+        </div>
+    </div>
+    {% if no_connections_found %}
+        <p class="text-danger text-center mt-3">No connections found between those users.</p>
+    {% endif %}
+
+{% elif view == 'search' %}
+<div class="card shadow-sm mx-auto" style="max-width: 600px;">
+    <div class="card-body">
+        <h5 class="card-title">Search User</h5>
+        <p class="text-muted">Do you have someone on mind?</p>
+        <form method="POST" action="{{ url_for('user_connections') }}">
+            <input type="hidden" name="current_view" value="search">
+            <input type="text" class="form-control mb-3" name="user" placeholder="Username" required>
+
+            <!-- Botón general de búsqueda -->
+            <p class="text-muted">Watch who is connected to him or her:</p>
+            <button type="submit" name="search_mode" value="users" class="btn btn-outline-primary w-100 mb-3">
+                Search
+            </button>
+            <hr>
+
+            <!-- Botón de búsqueda para elegir clusterización -->
+            <label for="cluster_by" class="form-label text-center w-100">Cluster by:</label>
+            <p class="text-muted">Choose how you want to group the users:</p>
+            <div class="d-flex justify-content-center mb-3">
+                <select class="form-select w-50" name="cluster_by">
+                    <option value="repository">Repository</option>
+                    <option value="dependency">Dependency</option>
+                    <option value="topic">Topic</option>
+                </select>
+            </div>
+
+            <!-- Botones por modo -->
+            <p class="text-muted">You can now search for users connected to you by a specific category!</p>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+                {% for mode in ['company', 'dependency', 'language', 'repository', 'topic'] %}
+                    <button type="submit" name="search_mode" value="{{ mode }}" class="btn btn-outline-primary">
+                        {{ mode.capitalize() }}
+                    </button>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+</div>
+
+{% elif view == 'competences' %}
+<div class="card shadow-sm mx-auto" style="max-width: 600px;">
+    <div class="card-body">
+        <h5 class="card-title">Search Users by Competences</h5>
+        <p class="card-text">Find users with specific competences!</p>
+        <form method="POST" action="{{ url_for('browser_by_competences') }}">
+            <input type="hidden" name="current_view" value="competences">
+            <input type="text" class="form-control mb-3" name="keyword" placeholder="Ex: numpy or jinja2" required>
+            <button class="btn btn-outline-primary w-100">Search</button>
+        </form>
+    </div>
+</div>
+    
+    <!-- 🧠 Sección: Lenguajes como botones -->
+    {% if languages %}
+        <div class="mt-4">
+            <h5>Select a language:</h5>
+            <div class="d-flex flex-wrap gap-2">
+                {% for lang in languages %}
+                    <form method="POST" action="{{ url_for('browser_by_competences') }}">
+                        <input type="hidden" name="keyword" value="{{ lang }}">
+                        <input type="hidden" name="current_view" value="competences">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">{{ lang }}</button>
+                    </form>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+    
+    <!-- 📦 Sección: Dependencias agrupadas por lenguaje -->
+    {% if dependencies_by_language %}
+        <div class="mt-4">
+            <h5>Select a dependency:</h5>
+            <div class="accordion" id="dependenciesAccordion">
+                {% for lang, deps in dependencies_by_language.items() if deps %}
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="heading-{{ loop.index }}">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ loop.index }}">
+                                {{ lang }}
+                            </button>
+                        </h2>
+                        <div id="collapse-{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#dependenciesAccordion">
+                            <div class="accordion-body">
+                                <ul class="list-unstyled">
+                                    {% for dep in deps %}
+                                        <li>
+                                            <form method="POST" action="{{ url_for('browser_by_competences') }}" class="d-inline">
+                                                <input type="hidden" name="keyword" value="{{ dep }}">
+                                                <input type="hidden" name="current_view" value="competences">
+                                                <button type="submit" class="btn btn-link btn-sm p-0">{{ dep }}</button>
+                                            </form>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+{% endif %}
+
+<!-- Resultados embebidos sin cambiar de plantilla -->
+{% if users or graph_file or search_performed %}
+<div class="mt-4">
+    {% include 'results.html' %}
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,149 @@
+<div class="row justify-content-center my-4">
+    <div class="col-auto">
+        <h3 class="text-center">Search Results</h3>
+    </div>
+</div>
+
+<!-- Grafo (iframe o dinámico) -->
+{% if graph_file %}
+    <div id="graph-container" class="col-12 mb-4 text-center">
+        
+        {% if relation_summary %}
+            <div id="graph-div" style="width: 100%; height: 500px;"></div>
+            
+        <!-- Botones de navegación -->
+        <div class="text-center mt-3">
+            <button onclick="loadGraph('graph_paths.html')" class="btn btn-outline-primary me-2">Watch paths</button>
+            <button onclick="loadGraph('graph_initial.html')" class="btn btn-outline-primary me-2">Watch relationships</button>
+        </div>
+
+            <script>
+                function loadGraph(filename) {
+                    fetch("/static/" + filename)
+                        .then(response => response.text())
+                        .then(html => {
+                            const parser = new DOMParser();
+                            const doc = parser.parseFromString(html, "text/html");
+                            document.getElementById("graph-div").innerHTML = doc.body.innerHTML;
+
+                            const scripts = doc.querySelectorAll("script");
+                            scripts.forEach(oldScript => {
+                                const newScript = document.createElement("script");
+                                if (oldScript.src) {
+                                    newScript.src = oldScript.src;
+                                } else {
+                                    newScript.textContent = oldScript.textContent;
+                                }
+                                document.body.appendChild(newScript);
+                            });
+
+                            setTimeout(() => {
+                                if (window.network) {
+                                    network.on("click", function(params) {
+                                        if (params.nodes.length > 0) {
+                                            const clickedNodeId = params.nodes[0];
+                                            const label = network.body.nodes[clickedNodeId]?.options?.label;
+                                            if (label && label.includes("Path") && label.includes("jumps")) {
+                                                const pathIndex = label.match(/Path (\d+)/);
+                                                if (pathIndex) {
+                                                    loadGraph(`graph_path_${parseInt(pathIndex[1]) - 1}.html`);
+                                                }
+                                            }
+                                        }
+                                    });
+                                }
+                            }, 500);
+                        })
+                        .catch(err => {
+                            document.getElementById("graph-div").innerHTML = "<p>Error loading graph</p>";
+                            console.error("Error loading graph:", err);
+                        });
+                }
+
+                // Cargar grafo inicial por defecto
+                loadGraph("{{ graph_file }}");
+            </script>
+        {% else %}
+            <iframe src="{{ url_for('static', filename=graph_file) }}" class="w-100" height="500px"></iframe>
+        {% endif %}
+    </div>
+{% endif %}
+
+<!-- Lista estilizada de usuarios -->
+{% if users %}
+<div class="col-12 mb-4">
+    <div class="card shadow-sm mx-auto" style="max-width: 600px;">
+        <div class="card-body">
+            <h5 class="card-title text-center text-primary">
+                <a data-bs-toggle="collapse" href="#usersCollapse" role="button" aria-expanded="false" aria-controls="usersCollapse">
+                    Users Found ({{ users|length }}) ⬇️
+                </a>
+            </h5>
+            <div class="collapse" id="usersCollapse">
+                <ul class="list-group list-group-flush mt-3">
+                    {% for user in users %}
+                        <li class="list-group-item">
+                            👤 {{ user }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% elif search_performed %}
+<p class="text-danger text-center mt-3">No users found for that search.</p>
+{% endif %}
+
+<!-- Relationship Summary -->
+{% if relation_summary %}
+<div class="row justify-content-center gx-4 mt-4">
+    <div class="col-12">
+        <h5 class="text-center">Relationship Summary</h5>
+        <p class="text-center text-muted">Found {{ relation_summary.path_count }} paths with {{ relation_summary.total_unique_nodes }} unique nodes</p>
+        {% for label, nodes in relation_summary.nodes_by_type.items() %}
+            {% if label != 'Commit' %}
+                <div class="card my-2">
+                    <div class="card-body">
+                        {% set plurals = {
+                            'User': 'Users',
+                            'Topic': 'Topics',
+                            'Company': 'Companies',
+                            'Repository': 'Repositories',
+                            'Language': 'Languages',
+                            'Dependency': 'Dependencies'
+                        } %}
+                        {% set collapse_id = "collapse_" + label %}
+                        <h6 class="card-title text-primary">
+                            <a data-bs-toggle="collapse" href="#{{ collapse_id }}" role="button" aria-expanded="false" aria-controls="{{ collapse_id }}">
+                                {{ plurals[label] if label in plurals else label + 's' }} ({{ nodes|length }}) ⬇️
+                            </a>
+                        </h6>
+                        <div class="collapse" id="{{ collapse_id }}">
+                            <ul class="list-group list-group-flush mt-2">
+                                {% for node in nodes %}
+                                    <li class="list-group-item">
+                                        {% if label == 'User' %}
+                                            👤 {{ node['login'] }}
+                                        {% elif label == 'Topic' %}
+                                            🏷️ {{ node['title'] }}
+                                        {% elif label == 'Company' %}
+                                            💼 {{ node['name'] }}
+                                        {% elif label == 'Repository' %}
+                                            📦 {{ node['name'] }}
+                                        {% elif label == 'Language' %}
+                                            💻 {{ node['name'] }}
+                                        {% else %}
+                                            🔗 {{ node['name'] }}
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
